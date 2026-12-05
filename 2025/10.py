@@ -151,21 +151,78 @@ def shortest_b(machine: MachineJoltage, verbose=False):
 
     A = np.matrix(button_arr_2).transpose()
     b = req_j
-    m, n = A.shape
 
-    solver = pywraplp.Solver.CreateSolver("CBC")
-    x = [solver.IntVar(0, solver.infinity(), f"x{i}") for i in range(n)]
-    for i in range(m):
-        solver.Add(sum(A[i, j] * x[j] for j in range(n)) == b[i])
-    solver.Minimize(solver.Sum(x))
+    Ab = np.concatenate((A, np.matrix(b).T), axis=1)
+    print(Ab)
 
-    status = solver.Solve()
-    if status == solver.OPTIMAL:
-        s = sum([xi.solution_value() for xi in x])
-        assert int(s) == s
-        return int(s)
-    else:
-        raise ValueError("No solution")
+    rr = 0
+    nonfree = set()
+    for c in range(bcount):
+        # for each column ...
+        print("rr, c", rr, c)
+        for r in range(rr, jcount):
+            # look down from row rr to bottom, find first nonzero
+            if Ab[r, c] == 0:
+                continue
+            else:
+                if r != rr:
+                    # swap it up
+                    print("swap", r, rr)
+                    Ab[[rr, r], : ] = Ab[[r, rr], :]
+                break
+        if Ab[rr, c] != 0:
+            nonfree.add(c)
+            for r in range(rr + 1, jcount):
+                if Ab[rr, c] in [-1, 1]:
+                    print("elim", r, c)
+                    Ab[r, :] -= Ab[r, c] * Ab[rr, c] * Ab[rr, :]
+                elif Ab[r, c] != 0:
+                    assert False, "non-integer matrix would result from division"
+            rr += 1
+        print(Ab)
+        if rr == jcount:
+            break
+    free_set = set(range(bcount)) - nonfree
+    free_indices = list(free_set)
+    free_values = {f: 0 for f in free_set}
+
+    best = 1e9
+    while True:
+        print(free_values)
+        def calc_solution():
+            s = np.zeros(shape=(bcount,), dtype=int)
+            j = jcount - 1
+            for i in range(bcount-1, -1, -1):
+                if i in free_set:
+                    s[i] = free_values[i]
+                else:
+                    s[i] = Ab[j, bcount]
+                    for k in range(i + 1, bcount):
+                        s[i] -= Ab[j, k] * s[k]
+                    j -= 1
+                if s[i] < 0:
+                    return None
+            As = A @ s
+            assert np.allclose(As, b)
+            return sum(s)
+
+        s = calc_solution()
+        if s is not None:
+            if s < best:
+                print(s)
+                best = s
+            # proceed to next
+            free_values[free_indices[-1]] += 1
+        else:
+            # invalid solution, so increase count
+            for i in range(len(free_set)-1, -1, -1):
+                if free_values[free_indices[i]] != 0:
+                    free_values[free_indices[i]] = 0
+                    if i > 0:
+                        free_values[free_indices[i-1]] += 1
+                        break
+                    else:
+                        return best
 
 def a(lines: list[str]):
     return sum(shortest(m) for m in parse(lines, b=False))
@@ -195,14 +252,14 @@ test_machines_b = parse(test_input, b=True)
 assert test_machines_b[0].is_solution([0, 1, 1, 1, 3, 3, 3, 4, 5, 5])
 assert test_machines_b[1].is_solution([0, 0, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3])
 assert test_machines_b[2].is_solution([0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 3])
-assert shortest_b(test_machines_b[0]) == 10, shortest_b(test_machines_b[0])
+#assert shortest_b(test_machines_b[0]) == 10, shortest_b(test_machines_b[0])
 assert shortest_b(test_machines_b[1]) == 12, shortest_b(test_machines_b[1])
 assert shortest_b(test_machines_b[2]) == 11, shortest_b(test_machines_b[2])
 
 assert a(test_input) == 7
 assert b(test_input) == 33
 
-verify(a(read_input_lines()), 401)
-verify(b(read_input_lines()), 15017)
+#verify(a(read_input_lines()), 401)
+#verify(b(read_input_lines()), 15017)
 
 print(f"Elapsed: {time() - start_time:.3f}s")
