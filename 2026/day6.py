@@ -5,7 +5,7 @@ from itertools import permutations
 from math import perm
 from pathlib import Path
 
-with open(Path("input") / Path("06.txt")) as f:
+with open(Path("2026") / Path("input") / Path("06.txt")) as f:
     input_lines = f.readlines()
 
 def parse(input_lines: list):
@@ -64,10 +64,10 @@ def shortest_paths(conns: dict[int,set], source, targets):
         raise KeyError("queue is empty")
 
     def add_task(task, priority):
-        return add_task_1(task, priority)
+        return add_task_2(task, priority)
 
     def pop_task():
-        return pop_task_1()
+        return pop_task_2()
 
     targets_mut = list(targets)
     add_task(task=source, priority=0)
